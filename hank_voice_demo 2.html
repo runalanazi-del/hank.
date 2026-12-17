@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17191c"><title>HaNk Voice</title>
+<style>
+:root{color-scheme:dark;--silver:#d9dde2;--muted:#9da4ad;--line:#59616b;--blue:#9bcaff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#59616b,#17191c 55%,#08090b);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f5f7fa;min-height:100vh;padding:18px}
+main{max-width:760px;margin:auto;border:1px solid #aeb5bd;border-radius:24px;padding:18px;background:linear-gradient(145deg,#343a40,#08090b 34%,#242a30 70%,#08090b);box-shadow:0 0 28px #000,inset 0 1px 3px #fff8}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #626a73;padding:8px 4px 18px}
+h1{margin:0;font-size:clamp(26px,6vw,42px);letter-spacing:1px;text-shadow:0 2px 4px #fff8}.sub{color:#aeb5bd;font-size:13px;letter-spacing:3px}
+.status{font-size:12px;color:#cbd2d9;border:1px solid #59616b;padding:9px 12px;border-radius:30px;white-space:nowrap}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#707780;margin-left:6px}.on .dot{background:#65e39b;box-shadow:0 0 10px #65e39b}
+.panel{margin-top:16px;padding:16px;border:1px solid #535b64;border-radius:17px;background:linear-gradient(145deg,#252a30,#090a0c);box-shadow:inset 0 1px 2px #fff2}
+h2{font-size:16px;margin:0 0 13px;color:#e7ebef}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+button{font:inherit;color:#f5f7fa;border:1px solid #66707b;border-radius:12px;padding:13px 8px;background:linear-gradient(145deg,#4b535c,#111418);box-shadow:0 3px 8px #0008;cursor:pointer}
+button:active{transform:scale(.98)}button.active{border-color:#a9d4ff;box-shadow:0 0 12px #8dc6ff88,inset 0 0 12px #8dc6ff22}
+.controls{display:flex;align-items:center;gap:12px}.controls input{width:100%;accent-color:#b9d9ff}
+.big{width:100%;font-size:17px;font-weight:700;padding:16px;border-radius:16px;background:linear-gradient(#f0f2f4,#818a94 48%,#30363d 52%,#111418);color:#101317;text-shadow:0 1px #fff8}
+.big.stop{background:linear-gradient(#606a74,#171b20);color:white}
+.note{font-size:12px;line-height:1.65;color:#b5bdc6}.meter{height:10px;border-radius:9px;background:#080a0c;overflow:hidden;border:1px solid #505861;margin-top:12px}.bar{height:100%;width:0;background:linear-gradient(90deg,#8daecc,#f3f7ff);transition:width .08s}
+footer{color:#89929c;font-size:11px;text-align:center;margin:16px 0 2px}
+@media(max-width:430px){body{padding:9px}.grid{grid-template-columns:repeat(2,1fr)}main{padding:12px}}
+</style></head>
+<body><main>
+<header><div><h1>HaNk Voice</h1><div class="sub">CHROME VOICE STUDIO</div></div><div class="status" id="status"><i class="dot"></i><span id="statusText">MIC OFF</span></div></header>
+<section class="panel"><h2>اختَر مؤثر الصوت</h2><div class="grid" id="presets">
+<button class="active" data-preset="clean">صوت طبيعي</button><button data-preset="deep">صوت عميق</button><button data-preset="bright">صوت حاد</button><button data-preset="echo">صدى</button><button data-preset="hall">قاعة كبيرة</button><button data-preset="radio">راديو</button>
+</div></section>
+<section class="panel"><h2>قوة التأثير <b id="amount">55%</b></h2><div class="controls"><span>−</span><input id="strength" type="range" min="0" max="100" value="55"><span>＋</span></div></section>
+<section class="panel"><h2>الميكروفون المباشر</h2><button class="big" id="mic">● تشغيل المايك</button><div class="meter"><div class="bar" id="meter"></div></div><p class="note" id="hint">اضغط تشغيل المايك واسمح بالوصول للميكروفون. استخدم سماعة لتجنب الصدى.</p></section>
+<section class="panel"><h2>التسجيل</h2><button id="record">بدء التسجيل</button> <button id="stopRecord" disabled>إيقاف التسجيل</button><audio id="playback" controls style="width:100%;margin-top:12px;display:none"></audio></section>
+<p class="note">تنبيه مهم: هذه نسخة ويب تجريبية تعالج صوت المايك داخل الصفحة وتسمح بسماع/تسجيل المؤثر. iOS لا يتيح لهذه الصفحة أن تصبح مايكروفوناً افتراضياً لتطبيق Discord، لذلك لن يصل الصوت المعدّل إلى روم ديسكورد مباشرةً من هذه الصفحة.</p>
+<footer>HaNk Voice · تجربة صوتية محلية على جهازك</footer>
+</main>
+<script>
+let ctx,stream,source,filter,gain,delay,wet,dry,recorder,chunks=[],selected='clean',strength=0.55,raf;
+const $=id=>document.getElementById(id);
+function impulse(seconds=2,decay=2){let len=ctx.sampleRate*seconds,b=ctx.createBuffer(2,len,ctx.sampleRate);for(let c=0;c<2;c++){let d=b.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,decay)}return b}
+function build(){
+ source=ctx.createMediaStreamSource(stream);filter=ctx.createBiquadFilter();gain=ctx.createGain();delay=ctx.createDelay(1);wet=ctx.createGain();dry=ctx.createGain();
+ let conv=ctx.createConvolver();conv.buffer=impulse(selected==='hall'?3.2:1.5,selected==='hall'?2.4:3);
+ source.connect(filter);filter.connect(gain);gain.connect(dry);dry.connect(ctx.destination);
+ gain.connect(conv);conv.connect(wet);wet.connect(ctx.destination);
+ apply();
+}
+function apply(){if(!filter)return;let s=strength;filter.type='peaking';filter.frequency.value=selected==='deep'?150:selected==='bright'?2600:selected==='radio'?1200:700;filter.Q.value=selected==='radio'?1.2:0.8;filter.gain.value=selected==='deep'?12*s:selected==='bright'?8*s:selected==='radio'?5*s:0;gain.gain.value=1;wet.gain.value=selected==='echo'?0.65*s:selected==='hall'?0.9*s:0.08*s;dry.gain.value=selected==='radio'?0.7:1;}
+function meter(){if(!stream)return;let analyser=ctx.createAnalyser();source.connect(analyser);analyser.fftSize=256;let data=new Uint8Array(analyser.frequencyBinCount);function tick(){analyser.getByteTimeDomainData(data);let v=data.reduce((a,x)=>a+Math.abs(x-128),0)/data.length;$('meter').style.width=Math.min(100,v*2.5)+'%';raf=requestAnimationFrame(tick)}tick()}
+$('presets').addEventListener('click',e=>{let b=e.target.closest('button[data-preset]');if(!b)return;selected=b.dataset.preset;document.querySelectorAll('[data-preset]').forEach(x=>x.classList.toggle('active',x===b));if(ctx)apply()});
+$('strength').oninput=e=>{$('amount').textContent=e.target.value+'%';strength=e.target.value/100;if(ctx)apply()};
+$('mic').onclick=async()=>{if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;cancelAnimationFrame(raf);ctx.close();ctx=null;$('mic').textContent='● تشغيل المايك';$('mic').classList.remove('stop');$('status').classList.remove('on');$('statusText').textContent='MIC OFF';$('meter').style.width='0';return}
+try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();build();meter();$('mic').textContent='■ إيقاف المايك';$('mic').classList.add('stop');$('status').classList.add('on');$('statusText').textContent='MIC ON';$('hint').textContent='الميكروفون يعمل. المؤثر يُسمع داخل هذه الصفحة فقط.'}
+catch(err){$('hint').textContent='تعذر تشغيل المايك. افتح الملف في Safari عبر اتصال آمن واسمح بإذن الميكروفون.';stream=null}};
+$('record').onclick=()=>{if(!stream){$('hint').textContent='شغّل المايك أولاً ثم ابدأ التسجيل.';return}try{let dest=ctx.createMediaStreamDestination();source.connect(dest);let mime=MediaRecorder.isTypeSupported('audio/mp4')?'audio/mp4':'audio/webm';recorder=new MediaRecorder(dest.stream,{mimeType:mime});chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{let blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob);$('playback').src=url;$('playback').style.display='block'};recorder.start();$('record').disabled=true;$('stopRecord').disabled=false}catch(e){$('hint').textContent='التسجيل غير مدعوم في هذا المتصفح.'}};
+$('stopRecord').onclick=()=>{if(recorder&&recorder.state!=='inactive')recorder.stop();$('record').disabled=false;$('stopRecord').disabled=true};
+</script></body></html>
